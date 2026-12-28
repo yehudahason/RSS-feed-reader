@@ -1,0 +1,25 @@
+{
+  "name": "frontpage-feed-reader",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-28",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": { "FEED_MAX_ENTRIES": "100" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/__frontpage_cache/*"]
+  },
+  "ratelimits": [
+    {
+      "name": "FEED_CLIENT_LIMITER",
+      "namespace_id": "7382101",
+      "simple": { "limit": 90, "period": 60 }
+    },
+    {
+      "name": "FEED_ORIGIN_LIMITER",
+      "namespace_id": "7382102",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ]
+}
