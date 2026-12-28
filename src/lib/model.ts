@@ -2,7 +2,7 @@ import samples from '../../data/sample-feeds.json'
 export type Layout = 'list'|'grid'|'compact'
 export type Theme = 'light'|'dark'|'system'|'contrast'
 export type Feed = {id:string; title:string; feedUrl:string; siteUrl:string; description:string; icon?:string; category:string; status:'pending'|'active'|'stale'|'error'; fetchedAt?:string; error?:string; retryAt?:number; failures?:number}
-export type Article = {id:string; feedId:string; title:string; url:string; description:string; content:string; author:string; publishedAt:string|null; imageUrl?:string; sample?:boolean}
+export type Article = {id:string; feedId:string; title:string; url:string; description:string; content:string; author:string; publishedAt:string|null; firstSeenAt?:number; imageUrl?:string; sample?:boolean}
 export type Preferences = {layout:Layout; theme:Theme; refresh:number; fontSize:number; lineHeight:number; lineLength:number; readerFont:'serif'|'sans'; reducedMotion:boolean}
 export type Store = {feeds:Feed[]; categories:string[]; items:Article[]; read:Record<string,number>; saved:Record<string,number>; preferences:Preferences; lastUpdated?:string; lastVisit:number}
 export type FeedResult = {title:string; feedUrl:string; siteUrl:string; description:string; icon?:string; fetchedAt:string; items:Omit<Article,'feedId'>[]; partial?:boolean}
@@ -43,7 +43,7 @@ function sampleItems():Article[]{
 }
 export const emptyStore=():Store=>({feeds:[],categories:[],items:[],read:{},saved:{},preferences:{...defaults},lastVisit:Date.now()})
 export const initialStore=():Store=>({...emptyStore(),feeds:catalog,categories:initialCategories,items:sampleItems()})
-const storageKey='frontpage-v1'
+export const storageKey='frontpage-v1'
 // Retired curated endpoints: keep existing subscriptions and imported OPML files working.
 const feedUrlUpdates=new Map([
  ['https://www.figma.com/blog/feed/','https://www.figma.com/blog/feed/atom.xml'],
@@ -75,14 +75,21 @@ function migrateFeedUrls(s:Store):Store {
  }
  return {...s,feeds:[...feeds.values()],items,read:rekeyState(s.read),saved:rekeyState(s.saved)}
 }
-export function loadStore():Store {
- try { const raw=localStorage.getItem(storageKey);if(raw){const s=JSON.parse(raw);if(Array.isArray(s.feeds)&&Array.isArray(s.items)&&Array.isArray(s.categories)&&s.read&&s.saved)return migrateFeedUrls({...s,preferences:{...defaults,...s.preferences},lastVisit:s.lastVisit||Date.now()})} } catch { /* corrupted/unavailable storage */ }
- return initialStore()
+// Return the raw value as well, so a tab can distinguish its own last write
+// from a newer external snapshot without comparing entire object graphs.
+export function readStoredStore():{raw:string;store:Store}|null {
+ const raw=localStorage.getItem(storageKey) // access errors must not look like a deliberate clear
+ try { if(raw){const s=JSON.parse(raw);if(Array.isArray(s.feeds)&&Array.isArray(s.items)&&Array.isArray(s.categories)&&s.read&&s.saved)return {raw,store:migrateFeedUrls({...s,preferences:{...defaults,...s.preferences},lastVisit:s.lastVisit||Date.now()})}} } catch { /* corrupted/unavailable storage */ }
+ return null
 }
-export function persist(store:Store) {
- try {localStorage.setItem(storageKey,JSON.stringify({...store,items:store.items.map(i=>({...i,content:i.content.slice(0,30000)}))}));return true}
- catch {try {localStorage.setItem(storageKey,JSON.stringify({...store,items:store.items.map(i=>({...i,content:''}))}));return true}catch{return false}}
+export function loadStore():Store {try{return readStoredStore()?.store??initialStore()}catch{return initialStore()}}
+export function writeStore(store:Store):string|null {
+ for(const includeContent of [true,false]){
+  try{const raw=JSON.stringify({...store,items:store.items.map(i=>({...i,content:includeContent?i.content.slice(0,30000):''}))});localStorage.setItem(storageKey,raw);return raw}catch{ /* retry without cached article bodies */ }
+ }
+ return null
 }
+export function persist(store:Store){return writeStore(store)!==null}
 export function normalizeUrl(raw:string) {
  const u=new URL(raw.trim());if(!['http:','https:'].includes(u.protocol)||u.username||u.password) throw Error('Enter a valid HTTP or HTTPS feed URL.')
  u.hash='';return feedUrlUpdates.get(u.href)||u.href
@@ -96,8 +103,9 @@ export async function fetchFeed(url:string,refresh=false):Promise<FeedResult>{
 }
 export function applyFeed(s:Store,id:string,result:FeedResult):Store{
  const feed=s.feeds.find(f=>f.id===id);if(!feed)return s
- const incoming=result.items.map(i=>({...i,id:id+'::'+i.id,feedId:id}))
  const old=s.items.filter(i=>i.feedId===id&&!i.sample)
+ const previous=new Map(old.map(i=>[i.id,i])),now=Date.now()
+ const incoming=result.items.map(i=>{const articleId=id+'::'+i.id,existing=previous.get(articleId);return {...i,id:articleId,feedId:id,firstSeenAt:existing?existing.firstSeenAt??dateValue(existing):now}})
  const merged=[...new Map([...old,...incoming].map(i=>[i.id,i])).values()].sort((a,b)=>dateValue(b)-dateValue(a))
  const keep=merged.filter((i,index)=>index<150||s.saved[i.id])
  const latest=merged.find(i=>i.publishedAt)?.publishedAt
@@ -109,6 +117,7 @@ export function failFeed(s:Store,id:string,error:string):Store {
  return {...s,feeds:s.feeds.map(f=>{if(f.id!==id)return f;const failures=(f.failures||0)+1;return {...f,status:'error',error,failures,retryAt:Date.now()+Math.min(3600000,30000*2**Math.min(failures-1,7))}})}
 }
 export const dateValue=(i:Article)=>i.publishedAt?Date.parse(i.publishedAt)||0:0
+export const arrivalTime=(i:Article)=>i.firstSeenAt??dateValue(i)
 export function relativeTime(value:string|null|undefined) {
  if(!value)return 'No date'
  const delta=Date.now()-Date.parse(value);if(!Number.isFinite(delta))return 'No date'

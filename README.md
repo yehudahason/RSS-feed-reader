@@ -92,7 +92,7 @@ The user gets a populated dashboard immediately instead of facing an empty subsc
 
 ### Daily digest
 
-A dedicated digest groups unread articles by category, prioritizing the newest four per category while showing the full count. The user can select the last 24 hours, three days or week and open any category for the complete feed. No algorithmic popularity or inferred importance is used.
+A dedicated digest groups unread articles by category, prioritizing the newest four per category while showing the full count. The user can select the last 24 hours, three days or week and open any category for the complete feed. No algorithmic popularity or inferred importance is used. The new-items banner measures articles first discovered since the preceding dashboard visit (falling back to publication dates for older cached entries). Opening the dashboard records the current visit; dismissing the banner only acknowledges items in the current page session.
 
 ### Layout customization
 
@@ -104,7 +104,7 @@ The interface includes focus-visible indicators, skip links, semantic headings/l
 
 ## Technical decisions
 
-The frontend-only path in the challenge specification was explicitly chosen: there is no account system, cloud database, or cross-device synchronization. All reading state and cached articles live in the current browser. Local storage is bounded by the browser quota; the app retains article metadata if the full-text cache exceeds capacity and reports storage failure if data cannot be persisted.
+The frontend-only path in the challenge specification was explicitly chosen: there is no account system, cloud database, or cross-device synchronization. All reading state and cached articles live in the current browser. Local storage is bounded by the browser quota; the app retains article metadata if the full-text cache exceeds capacity and reports storage failure if data cannot be persisted. Tabs on the same origin synchronize through storage events without echoing external writes. Mutations are applied to the latest persisted snapshot under a shared Web Lock on supported browsers (HTTPS or localhost); browsers without Web Locks use a best-effort read-before-write fallback rather than guaranteed concurrent-write serialization. The existing storage key and saved data are preserved. Storage access failures keep changes in memory when possible and display a warning.
 
 The feed service runs server-side to avoid CORS. Express handles the local/Node HTTP API (`server/api.mjs`) and production static files and SPA routing (`server/app.mjs`). Outbound Node feed fetching (`server/feed.mjs`) intentionally keeps Node's HTTP/HTTPS clients for DNS address pinning and redirect validation. Both environments share `server/parser.mjs` and `server/feed-policy.mjs`. The lightweight streaming XML parser and HTML parser support RSS 2.0, RSS 1.0/RDF and Atom, normalize dates/entities/encoding, attempt recovery of complete entries in malformed XML, deduplicate items by stable IDs, and preserve cached articles on failures. jsdom is only used in the test environment.
 
@@ -114,7 +114,7 @@ The Cloudflare adapter (`worker/index.mjs`, `worker/feed.mjs`) uses native Web F
 
 ## Testing
 
-Run `npm run check` to execute the full automated suite. Tests cover feed parsing (RSS/Atom/RDF, malformed XML, encodings, entities and missing fields), Express and Worker API responses, rate limiting and spoofed forwarding headers, DNS address pinning in Node, private DNS results and redirects, concurrent Node requests, timeout and response-size limits, conditional revalidation and Cache-Control, static asset/SPA routing, state merging and persistence, search/filtering, sanitization, provided OPML edge cases, dashboard navigation, layout toggles, pagination, bookmarking, read/undo, reader navigation, feed/category management, preferences, and automated accessibility structure. CI also runs `npm run cf:check` for Wrangler deployment validation.
+Run `npm run check` to execute the full automated suite. Tests cover feed parsing (RSS/Atom/RDF, malformed XML, encodings, entities and missing fields), Express and Worker API responses, rate limiting and spoofed forwarding headers, DNS address pinning in Node, private DNS results and redirects, concurrent Node requests, timeout and response-size limits, conditional revalidation and Cache-Control, static asset/SPA routing, state merging and persistence, search/filtering, sanitization, provided OPML edge cases, dashboard navigation, layout toggles, pagination, bookmarking, read/undo, reader navigation, feed/category management, preferences, and automated accessibility structure. Regression tests cover stale-tab and serialized concurrent mutations, storage event synchronization without write echo, automatic refresh, keyboard selection stability, dashboard visit timestamps, article discovery times, and system theme changes. CI also runs `npm run cf:check` for Wrangler deployment validation.
 
 ### Manual browser verification checklist
 
@@ -134,7 +134,7 @@ Last verified: December 28, 2026.
 | Check                                                 | Result                                    |
 | ----------------------------------------------------- | ----------------------------------------- |
 | TypeScript and Vite production build                  | Passed                                    |
-| Automated suite                                       | 81/81 tests passed across seven files     |
+| Automated suite                                       | 93/93 tests passed across eight files     |
 | Local Express RSS service                             | Passed                                    |
 | Deployed Cloudflare Worker and static assets          | Passed                                    |
 | Live curated subscriptions                            | 16 healthy, three stale, zero unavailable |
