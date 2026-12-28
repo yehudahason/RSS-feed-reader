@@ -200,3 +200,36 @@ describe('landing theme regressions',()=>{
   expect(toggle.querySelector('.lucide-sun')).toBeTruthy()
  })
 })
+
+
+describe('settings navigation regressions',()=>{
+ it('toggles Settings from the header and returns to the previous view',()=>{
+  fresh();render(<App/>)
+  fireEvent.click(within(screen.getByRole('navigation',{name:'Feed navigation'})).getByRole('button',{name:/^Saved/}))
+  const settings=within(screen.getByRole('banner')).getByRole('button',{name:'Settings'})
+  expect(settings).toHaveAttribute('aria-pressed','false')
+  fireEvent.click(settings)
+  expect(screen.getByRole('heading',{name:'Settings',level:1})).toBeInTheDocument()
+  expect(settings).toHaveAttribute('aria-pressed','true')
+  expect(location.hash).toBe('#settings')
+  fireEvent.click(settings)
+  expect(screen.getByRole('heading',{name:'Saved',level:1})).toBeInTheDocument()
+  expect(settings).toHaveAttribute('aria-pressed','false')
+  expect(location.hash).toBe('#saved')
+ })
+ it('toggles Settings through the sidebar as well',()=>{
+  fresh();render(<App/>)
+  const settings=within(screen.getByRole('navigation',{name:'Feed navigation'})).getByRole('button',{name:'Settings'})
+  fireEvent.click(settings)
+  expect(settings).toHaveAttribute('aria-current','page')
+  fireEvent.click(settings)
+  expect(screen.getByRole('heading',{name:'All Items',level:1})).toBeInTheDocument()
+  expect(settings).not.toHaveAttribute('aria-current')
+ })
+ it('returns to All Items when Settings was opened directly',()=>{
+  fresh();history.replaceState(null,'','/app#settings');render(<App/>)
+  fireEvent.click(within(screen.getByRole('banner')).getByRole('button',{name:'Settings'}))
+  expect(screen.getByRole('heading',{name:'All Items',level:1})).toBeInTheDocument()
+  expect(location.hash).toBe('#all')
+ })
+})
