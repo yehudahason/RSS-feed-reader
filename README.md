@@ -4,7 +4,7 @@
 
 Your personalized front page for tech content. Frontpage brings RSS and Atom subscriptions into a calm, customizable reading dashboard.
 
-Built by [Yehuda Hason](https://github.com/yehudahason) for the [Frontend Mentor RSS feed reader challenge](https://www.frontendmentor.io/challenges/rss-feed-reader).
+Challenge: [Frontend Mentor RSS feed reader challenge](https://www.frontendmentor.io/challenges/rss-feed-reader).
 
 **Live site:** [Frontpage Feed Reader](https://frontpage-feed-reader.yehudaxt.workers.dev)
 
@@ -150,3 +150,7 @@ Local browser testing also verified bulk read/undo, reader focus restoration, pa
 ### Known limitations
 
 The automated suite uses feed fixtures and jsdom, exercises Express with in-memory HTTP requests, and simulates Cloudflare bindings. Live browser testing confirms the deployed Worker serves feeds, but Cloudflare CPU consumption, production caching headers and rate-limit thresholds have not been measured. Full manual screen-reader testing, comprehensive rendered contrast auditing, 200% browser zoom and live Lighthouse scores remain to be verified. Browser storage is device-local and high-volume subscriptions may require IndexedDB for full offline article caching; there is no PWA service worker. Some external feeds may change URLs, require authentication, or omit full text. The current egress policy only supports public IPv4 destinations; the Worker additionally rejects IP-literal feed URLs.
+
+## Author
+
+Coded by [Yehuda Hason](https://github.com/yehudahason).
